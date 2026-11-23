@@ -146,4 +146,27 @@ describe('checkout', () => {
     expect(suggestCheckout(159, 3, 'double')).toBeNull()
     expect(suggestCheckout(171, 3, 'double')).toBeNull()
   })
+  it('never suggests negative or impossible setup darts at low scores', () => {
+    const ok = (d: { s: number; m: number }) =>
+      (d.s >= 1 && d.s <= 20) || (d.s === 25 && d.m <= 2)
+    for (const out of ['double', 'master', 'straight'] as const)
+      for (let rem = 1; rem <= 170; rem++)
+        for (let n = 1; n <= 3; n++) {
+          const sug = suggestCheckout(rem, n, out)
+          if (!sug) continue
+          expect(sug.every(ok), `${out} ${rem} ${n}: ${JSON.stringify(sug)}`).toBe(true)
+          expect(sug.reduce((a, d) => a + d.s * d.m, 0)).toBe(rem)
+        }
+    expect(suggestCheckout(3, 3, 'double')).toEqual([{ s: 1, m: 1 }, { s: 1, m: 2 }])
+    expect(suggestCheckout(1, 3, 'double')).toBeNull()
+  })
+  it('straight out prefers fewest darts, then plain singles', () => {
+    const show = (r: number, n: number) => suggestCheckout(r, n, 'straight')?.map((d) => d.s * d.m)
+    expect(show(23, 3)).toEqual([20, 3])
+    expect(show(40, 3)).toEqual([40]) // one dart (D20) beats 20 + 20
+    expect(show(40, 2)).toEqual([40])
+    expect(show(58, 3)).toEqual([38, 20]) // 2 darts, one narrow target
+    expect(show(180, 3)).toEqual([60, 60, 60])
+    expect(suggestCheckout(23, 1, 'straight')).toBeNull()
+  })
 })
