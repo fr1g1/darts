@@ -16,14 +16,16 @@ interface BoardProps {
   snap: Snapshot
 }
 
-function LegPips({ won, need }: { won: number; need: number }) {
+/** Legs won as a segmented bar: segments share the full width, so up to 21 legs never overflow */
+function LegBar({ won, need, className = '' }: { won: number; need: number; className?: string }) {
   if (need <= 1) return null
   return (
-    <span className="flex shrink-0 gap-1" aria-label={`${won}/${need}`}>
+    // many legs → hairline gaps, otherwise the gaps alone would eat a narrow column
+    <div className={`flex ${need > 7 ? 'gap-px' : 'gap-[3px]'} ${className}`} role="img" aria-label={`${won}/${need}`} title={`${won}/${need}`}>
       {Array.from({ length: need }, (_, i) => (
-        <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < won ? 'bg-gold' : 'bg-line'}`} />
+        <span key={i} className={`h-1.5 min-w-0 flex-1 rounded-full ${i < won ? 'bg-gold' : 'bg-line'}`} />
       ))}
-    </span>
+    </div>
   )
 }
 
@@ -66,11 +68,13 @@ function PlayerCard({
 }: BoardProps & { p: number; value: ReactNode; children?: ReactNode }) {
   const pl = game.players[p]
   const active = p === snap.current && !snap.finished
+  const legs = game.config.legs
   return (
     <div
-      className="pcard relative overflow-hidden rounded-2xl border-2 bg-surface px-3 py-1.5"
+      className={`pcard relative overflow-hidden rounded-2xl border-2 bg-surface px-3 pb-1.5 ${legs > 1 ? 'pt-3.5' : 'pt-1.5'}`}
       style={{ borderColor: active ? pl.color : 'var(--line)' }}
     >
+      <LegBar won={snap.legsWon[p]} need={legs} className="absolute inset-x-3 top-1.5" />
       <div className="pcard-inner">
         <div className="pcard-head flex min-w-0 items-center gap-[0.4em]">
           <span
@@ -80,7 +84,6 @@ function PlayerCard({
             {pl.name.slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1 truncate font-semibold">{pl.name}</span>
-          <LegPips won={snap.legsWon[p]} need={game.config.legs} />
         </div>
         <div className="pcard-num num font-bold">{value}</div>
         {children && <div className="pcard-extra min-w-0">{children}</div>}
@@ -197,11 +200,11 @@ export function ScoreBoard({ game, snap }: BoardProps) {
               return (
                 <tr key={p.id} className="border-t border-line" style={active ? { boxShadow: `inset 4px 0 0 ${p.color}` } : undefined}>
                   <td className="px-2 py-0 text-left font-sans leading-tight sm:py-1">
+                    <LegBar won={snap.legsWon[i]} need={cfg.legs} className="mb-0.5" />
                     <div className="flex items-center gap-1.5">
                       <span className="min-w-0 truncate text-sm leading-none font-semibold sm:text-lg sm:leading-tight lg:text-xl short:text-sm" style={{ color: p.color }}>
                         {p.name}
                       </span>
-                      <LegPips won={snap.legsWon[i]} need={cfg.legs} />
                     </div>
                     <div className="mt-0.5 text-[11px] leading-none font-normal sm:mt-0 sm:text-sm sm:leading-tight lg:text-base short:text-xs">
                       <Averages snap={snap} p={i} unitClass="hidden sm:inline short:hidden" wrap />
@@ -258,6 +261,7 @@ export function CricketBoard({ game, snap }: BoardProps) {
     const stats = playerStats(snap, i)
     return (
       <th key={p.id} className="px-1 pt-1.5 pb-1 align-top" style={{ borderTop: `4px solid ${active ? p.color : 'transparent'}` }}>
+        <LegBar won={snap.legsWon[i]} need={cfg.legs} className="mx-1 mb-1" />
         <div className="truncate text-sm font-semibold sm:text-base" style={{ color: p.color }}>
           {p.name}
         </div>
@@ -269,7 +273,6 @@ export function CricketBoard({ game, snap }: BoardProps) {
           <span className="inline-flex items-center gap-0.5 whitespace-nowrap" title={t('mpr')}>
             <AvgIcon /> <b className="num text-ink">{stats.avgRound.toFixed(2)}</b>/{t('perRound')}
           </span>
-          <LegPips won={snap.legsWon[i]} need={cfg.legs} />
         </div>
       </th>
     )
